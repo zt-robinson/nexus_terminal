@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EVE Market Tool</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #0a0e1a;
+            color: #c8d6e5;
+            font-family: 'Segoe UI', sans-serif;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #0d1526;
+            border-bottom: 1px solid #1e3a5f;
+            padding: 20px 40px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        header h1 {
+            color: #4fc3f7;
+            font-size: 1.4rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        header span {
+            color: #546e7a;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .search-bar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 40px;
+        }
+
+        .search-bar input {
+            flex: 1;
+            background: #0d1526;
+            border: 1px solid #1e3a5f;
+            color: #c8d6e5;
+            padding: 14px 20px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-bar input:focus {
+            border-color: #4fc3f7;
+        }
+
+        .search-bar input::placeholder {
+            color: #37474f;
+        }
+
+        .search-bar button {
+            background: #1565c0;
+            color: #fff;
+            border: none;
+            padding: 14px 28px;
+            font-size: 1rem;
+            cursor: pointer;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            transition: background 0.2s;
+        }
+
+        .search-bar button:hover {
+            background: #1976d2;
+        }
+
+        .item-header {
+            margin-bottom: 24px;
+        }
+
+        .item-header h2 {
+            color: #4fc3f7;
+            font-size: 1.6rem;
+            margin-bottom: 4px;
+        }
+
+        .item-header p {
+            color: #546e7a;
+            font-size: 0.85rem;
+        }
+
+        .region-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 40px;
+        }
+
+        .region-card {
+            background: #0d1526;
+            border: 1px solid #1e3a5f;
+            padding: 20px;
+        }
+
+        .region-card h3 {
+            color: #4fc3f7;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #1e3a5f;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .stat-label {
+            color: #546e7a;
+        }
+
+        .stat-value {
+            color: #c8d6e5;
+            font-weight: 500;
+        }
+
+        .stat-value.positive { color: #66bb6a; }
+        .stat-value.negative { color: #ef5350; }
+
+        .no-data {
+            color: #37474f;
+            font-style: italic;
+            font-size: 0.85rem;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 24px;
+        }
+
+        .comparison-table th {
+            background: #0d1526;
+            color: #4fc3f7;
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            border-bottom: 1px solid #1e3a5f;
+        }
+
+        .comparison-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #0d1526;
+            font-size: 0.9rem;
+        }
+
+        .comparison-table tr:hover td {
+            background: #0d1526;
+        }
+
+        .loading {
+            color: #546e7a;
+            font-style: italic;
+            padding: 20px 0;
+        }
+
+        .error {
+            color: #ef5350;
+            padding: 20px 0;
+        }
+
+        .best-buy { background: rgba(102, 187, 106, 0.08); }
+        .best-sell { background: rgba(79, 195, 247, 0.08); }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>EVE Market Tool</h1>
+        <span>// JITA & BEYOND</span>
+    </header>
+
+    <div class="container">
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="Search for an item... (e.g. Tritanium, Rifter, 425mm AutoCannon)" />
+            <button onclick="searchItem()">Search</button>
+        </div>
+
+        <div id="results"></div>
+    </div>
+
+    <script>
+        document.getElementById("searchInput").addEventListener("keydown", function(e) {
+            if (e.key === "Enter") searchItem();
+        });
+
+        function fmt(num) {
+            if (num === undefined || num === null) return "—";
+            return num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function fmtVol(num) {
+            if (num === undefined || num === null) return "—";
+            if (num >= 1_000_000_000) return (num / 1_000_000_000).toFixed(2) + "B";
+            if (num >= 1_000_000) return (num / 1_000_000).toFixed(2) + "M";
+            if (num >= 1_000) return (num / 1_000).toFixed(2) + "K";
+            return num.toLocaleString();
+        }
+
+        async function searchItem() {
+            const item = document.getElementById("searchInput").value.trim();
+            if (!item) return;
+
+            const results = document.getElementById("results");
+            results.innerHTML = `<p class="loading">Searching for "${item}" across all trade hubs...</p>`;
+
+            try {
+                const response = await fetch(`/api/search?item=${encodeURIComponent(item)}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    results.innerHTML = `<p class="error">${data.error}</p>`;
+                    return;
+                }
+
+                const regions = data.regions;
+                let bestSellRegion = null, bestSellPrice = Infinity;
+                let bestBuyRegion = null, bestBuyPrice = 0;
+
+                for (const [region, summary] of Object.entries(regions)) {
+                    if (summary && summary.lowest_sell < bestSellPrice) {
+                        bestSellPrice = summary.lowest_sell;
+                        bestSellRegion = region;
+                    }
+                    if (summary && summary.highest_buy > bestBuyPrice) {
+                        bestBuyPrice = summary.highest_buy;
+                        bestBuyRegion = region;
+                    }
+                }
+
+                let cardsHtml = "";
+                for (const [region, summary] of Object.entries(regions)) {
+                    if (!summary) {
+                        cardsHtml += `
+                            <div class="region-card">
+                                <h3>${region}</h3>
+                                <p class="no-data">No orders found</p>
+                            </div>`;
+                        continue;
+                    }
+                    const spreadClass = summary.spread >= 0 ? "positive" : "negative";
+                    cardsHtml += `
+                        <div class="region-card">
+                            <h3>${region}</h3>
+                            <div class="stat-row">
+                                <span class="stat-label">Lowest Sell</span>
+                                <span class="stat-value">${fmt(summary.lowest_sell)} ISK</span>
+                            </div>
+                            <div class="stat-row">
+                                <span class="stat-label">Highest Buy</span>
+                                <span class="stat-value">${fmt(summary.highest_buy)} ISK</span>
+                            </div>
+                            <div class="stat-row">
+                                <span class="stat-label">Sell Volume</span>
+                                <span class="stat-value">${fmtVol(summary.sell_volume)}</span>
+                            </div>
+                            <div class="stat-row">
+                                <span class="stat-label">Buy Volume</span>
+                                <span class="stat-value">${fmtVol(summary.buy_volume)}</span>
+                            </div>
+                            <div class="stat-row">
+                                <span class="stat-label">Spread</span>
+                                <span class="stat-value ${spreadClass}">${fmt(summary.spread)} (${summary.spread_pct}%)</span>
+                            </div>
+                        </div>`;
+                }
+
+                let tableRows = "";
+                for (const [region, summary] of Object.entries(regions)) {
+                    if (!summary) continue;
+                    const isBestSell = region === bestSellRegion ? "best-sell" : "";
+                    const isBestBuy = region === bestBuyRegion ? "best-buy" : "";
+                    tableRows += `
+                        <tr class="${isBestSell || isBestBuy}">
+                            <td>${region}</td>
+                            <td>${fmt(summary.lowest_sell)}</td>
+                            <td>${fmt(summary.highest_buy)}</td>
+                            <td>${fmtVol(summary.sell_volume)}</td>
+                            <td>${fmtVol(summary.buy_volume)}</td>
+                            <td class="${summary.spread >= 0 ? "positive" : "negative"}">${fmt(summary.spread)} (${summary.spread_pct}%)</td>
+                        </tr>`;
+                }
+
+                results.innerHTML = `
+                    <div class="item-header">
+                        <h2>${data.name}</h2>
+                        <p>Type ID: ${data.type_id} &nbsp;|&nbsp; 
+                           Best sell price: ${bestSellRegion} (${fmt(bestSellPrice)} ISK) &nbsp;|&nbsp; 
+                           Best buy price: ${bestBuyRegion} (${fmt(bestBuyPrice)} ISK)</p>
+                    </div>
+                    <div class="region-grid">${cardsHtml}</div>
+                    <table class="comparison-table">
+                        <thead>
+                            <tr>
+                                <th>Region</th>
+                                <th>Lowest Sell</th>
+                                <th>Highest Buy</th>
+                                <th>Sell Volume</th>
+                                <th>Buy Volume</th>
+                                <th>Spread</th>
+                            </tr>
+                        </thead>
+                        <tbody>${tableRows}</tbody>
+                    </table>`;
+
+            } catch (err) {
+                results.innerHTML = `<p class="error">Error: ${err.message}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
