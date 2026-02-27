@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EVE Market Tool</title>
+    <title>EVE Mining Intel</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -14,323 +15,834 @@
             min-height: 100vh;
         }
 
+        /* ── Header ─────────────────────────────────────────────── */
         header {
             background: #0d1526;
             border-bottom: 1px solid #1e3a5f;
-            padding: 20px 40px;
+            padding: 14px 40px;
             display: flex;
             align-items: center;
-            gap: 16px;
+            justify-content: space-between;
         }
-
-        header h1 {
-            color: #4fc3f7;
-            font-size: 1.4rem;
-            letter-spacing: 2px;
-            text-transform: uppercase;
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        header h1 { color: #4fc3f7; font-size: 1.2rem; letter-spacing: 2px; text-transform: uppercase; }
+        header .tagline { color: #37474f; font-size: 0.78rem; letter-spacing: 1px; }
+        .wallet-display {
+            display: flex; align-items: center; gap: 10px;
+            background: #0a1628; border: 1px solid #1e3a5f;
+            padding: 7px 14px; font-size: 0.82rem;
         }
-
-        header span {
-            color: #546e7a;
-            font-size: 0.8rem;
-            letter-spacing: 1px;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 40px 20px;
-        }
-
-        .search-bar {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 40px;
-        }
-
-        .search-bar input {
-            flex: 1;
-            background: #0d1526;
-            border: 1px solid #1e3a5f;
-            color: #c8d6e5;
-            padding: 14px 20px;
-            font-size: 1rem;
-            outline: none;
+        .wallet-label { color: #546e7a; }
+        .wallet-amount { color: #66bb6a; font-weight: 600; }
+        .wallet-btn {
+            background: none; border: 1px solid #1e3a5f; color: #4fc3f7;
+            padding: 3px 9px; cursor: pointer; font-size: 0.72rem;
             transition: border-color 0.2s;
         }
+        .wallet-btn:hover { border-color: #4fc3f7; }
 
-        .search-bar input:focus {
-            border-color: #4fc3f7;
+        /* ── Layout ─────────────────────────────────────────────── */
+        .container { max-width: 1400px; margin: 0 auto; padding: 28px 24px; }
+
+        .view { display: none; }
+        .view.active { display: block; }
+
+        /* ── Section headings ───────────────────────────────────── */
+        .section-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 14px; flex-wrap: wrap; gap: 10px;
+        }
+        .section-title {
+            color: #4fc3f7; font-size: 0.78rem;
+            letter-spacing: 2px; text-transform: uppercase;
+        }
+        .section-sub {
+            color: #546e7a; font-size: 0.74rem;
+            font-weight: normal; letter-spacing: 0; text-transform: none;
+            margin-left: 8px;
         }
 
-        .search-bar input::placeholder {
-            color: #37474f;
+        /* ── Buttons ────────────────────────────────────────────── */
+        .btn-filter {
+            background: #0d1526; border: 1px solid #1e3a5f; color: #546e7a;
+            padding: 5px 13px; font-size: 0.78rem; cursor: pointer;
+            letter-spacing: 1px; text-transform: uppercase; transition: all 0.15s;
         }
+        .btn-filter:hover { border-color: #4fc3f7; color: #c8d6e5; }
+        .btn-filter.active { border-color: #4fc3f7; color: #4fc3f7; background: #0a1628; }
+        .btn-filter.hs.active  { border-color: #43a047; color: #43a047; }
+        .btn-filter.ls.active  { border-color: #fb8c00; color: #fb8c00; }
+        .btn-filter.ns.active  { border-color: #e53935; color: #e53935; }
+        .btn-filter.pochven.active { border-color: #8e24aa; color: #8e24aa; }
+        .btn-filter.wh.active  { border-color: #1e88e5; color: #1e88e5; }
 
-        .search-bar button {
-            background: #1565c0;
-            color: #fff;
-            border: none;
-            padding: 14px 28px;
-            font-size: 1rem;
-            cursor: pointer;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            transition: background 0.2s;
+        .btn-action {
+            background: #1b5e20; color: #66bb6a; border: 1px solid #2e7d32;
+            padding: 7px 18px; font-size: 0.82rem; cursor: pointer;
+            letter-spacing: 1px; text-transform: uppercase; transition: background 0.2s;
         }
+        .btn-action:hover { background: #2e7d32; }
+        .btn-action:disabled { opacity: 0.45; cursor: not-allowed; }
 
-        .search-bar button:hover {
-            background: #1976d2;
+        .btn-back {
+            background: none; border: 1px solid #1e3a5f; color: #546e7a;
+            padding: 6px 14px; font-size: 0.78rem; cursor: pointer;
+            letter-spacing: 1px; text-transform: uppercase; transition: all 0.15s;
         }
+        .btn-back:hover { border-color: #4fc3f7; color: #4fc3f7; }
 
-        .item-header {
-            margin-bottom: 24px;
+        /* ── Ore table ──────────────────────────────────────────── */
+        .miners-controls {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 10px; flex-wrap: wrap; gap: 10px;
         }
+        .miners-filters { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+        .filter-label { color: #546e7a; font-size: 0.76rem; letter-spacing: 1px; text-transform: uppercase; margin-right: 4px; }
+        .table-note { color: #37474f; font-size: 0.76rem; margin-bottom: 14px; }
 
-        .item-header h2 {
-            color: #4fc3f7;
-            font-size: 1.6rem;
-            margin-bottom: 4px;
+        .miners-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        .miners-table th {
+            background: #0a1628; color: #4fc3f7; padding: 9px 12px;
+            text-align: left; font-size: 0.7rem; letter-spacing: 1px;
+            text-transform: uppercase; border-bottom: 1px solid #1e3a5f;
+            cursor: pointer; white-space: nowrap; user-select: none;
         }
+        .miners-table th.no-sort { cursor: default; }
+        .miners-table th:not(.no-sort):hover { color: #81d4fa; }
+        .miners-table th.sort-asc::after  { content: " ▲"; font-size: 0.6rem; }
+        .miners-table th.sort-desc::after { content: " ▼"; font-size: 0.6rem; }
+        .miners-table td { padding: 8px 12px; border-bottom: 1px solid #0d1526; vertical-align: middle; }
+        .miners-table tbody tr { cursor: pointer; }
+        .miners-table tbody tr:hover td { background: #0d1933; }
+        .miners-table tbody tr.selected td { background: #091e35; }
 
-        .item-header p {
-            color: #546e7a;
-            font-size: 0.85rem;
+        .ore-name-cell { font-weight: 500; color: #c8d6e5; white-space: nowrap; }
+        .ore-note { color: #37474f; font-size: 0.7rem; display: block; margin-top: 1px; font-style: italic; }
+
+        .sec-badges { display: flex; gap: 3px; flex-wrap: wrap; }
+        .sec-badge {
+            display: inline-block; padding: 2px 6px;
+            font-size: 0.66rem; font-weight: 700; letter-spacing: 0.5px;
+            border-radius: 2px; white-space: nowrap;
         }
+        .sec-HS      { background: #1b5e20; color: #a5d6a7; }
+        .sec-LS      { background: #bf360c; color: #ffccbc; }
+        .sec-NS      { background: #7f0000; color: #ef9a9a; }
+        .sec-Pochven { background: #4a148c; color: #e1bee7; }
+        .sec-WH      { background: #0d47a1; color: #bbdefb; }
 
-        .region-grid {
+        .type-badge {
+            display: inline-block; padding: 2px 7px;
+            font-size: 0.66rem; letter-spacing: 0.5px; border-radius: 2px;
+            border: 1px solid #1e3a5f; color: #546e7a; white-space: nowrap;
+        }
+        .type-Belt     { border-color: #37474f; color: #78909c; }
+        .type-Anom     { border-color: #1565c0; color: #64b5f6; }
+        .type-Sov-Anom { border-color: #6a1b9a; color: #ce93d8; }
+        .type-Special  { border-color: #4e342e; color: #a1887f; }
+
+        .tier-cell { color: #546e7a; font-size: 0.78rem; white-space: nowrap; }
+        .price-best  { color: #66bb6a; font-weight: 600; white-space: nowrap; }
+        .price-jita  { color: #c8d6e5; white-space: nowrap; }
+        .price-none  { color: #37474f; font-style: italic; }
+        .hub-name    { color: #4fc3f7; font-size: 0.76rem; white-space: nowrap; }
+        .isk-m3-cell { color: #4fc3f7; font-weight: 600; white-space: nowrap; }
+        .isk-m3-top  { color: #66bb6a; font-weight: 700; }
+        .vol-cell    { color: #546e7a; white-space: nowrap; }
+
+        /* ── Charts ─────────────────────────────────────────────── */
+        .chart-section { margin-top: 36px; padding-top: 22px; border-top: 1px solid #1e3a5f; }
+        .time-range-btns { display: flex; gap: 5px; }
+        .chart-box {
+            background: #0a1628; border: 1px solid #1e3a5f;
+            padding: 14px 14px 8px; position: relative;
+        }
+        .chart-box.tall { height: 320px; }
+        .chart-box.medium { height: 260px; }
+
+        /* ── Detail view ────────────────────────────────────────── */
+        .detail-nav {
+            display: flex; align-items: center; gap: 14px;
+            margin-bottom: 20px;
+        }
+        .detail-nav .breadcrumb { color: #546e7a; font-size: 0.78rem; letter-spacing: 1px; text-transform: uppercase; }
+        .detail-nav .breadcrumb .crumb-sep { margin: 0 6px; }
+        .detail-nav .breadcrumb .crumb-active { color: #4fc3f7; }
+
+        .ore-header {
+            background: #0d1526; border: 1px solid #1e3a5f;
+            padding: 14px 18px; margin-bottom: 22px;
+            display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+        }
+        .ore-header-name { color: #4fc3f7; font-size: 1rem; font-weight: 600; letter-spacing: 1px; }
+        .ore-header-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+        .ore-header-vol { color: #546e7a; font-size: 0.78rem; }
+
+        .detail-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-            gap: 16px;
-            margin-bottom: 40px;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+            align-items: start;
         }
+        @media (max-width: 860px) { .detail-grid { grid-template-columns: 1fr; } }
 
-        .region-card {
-            background: #0d1526;
-            border: 1px solid #1e3a5f;
-            padding: 20px;
+        .detail-card {
+            background: #0d1526; border: 1px solid #1e3a5f; padding: 14px 16px;
         }
-
-        .region-card h3 {
-            color: #4fc3f7;
-            font-size: 0.85rem;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            margin-bottom: 16px;
-            padding-bottom: 8px;
+        .detail-card-title {
+            color: #4fc3f7; font-size: 0.7rem; letter-spacing: 2px;
+            text-transform: uppercase; margin-bottom: 12px; padding-bottom: 8px;
             border-bottom: 1px solid #1e3a5f;
         }
 
-        .stat-row {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
-            font-size: 0.85rem;
+        .hub-selector { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+        .btn-hub {
+            background: #0a1628; border: 1px solid #1e3a5f; color: #546e7a;
+            padding: 4px 11px; font-size: 0.76rem; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 1px; transition: all 0.15s;
         }
+        .btn-hub:hover { border-color: #4fc3f7; color: #c8d6e5; }
+        .btn-hub.active { border-color: #4fc3f7; color: #4fc3f7; background: #091e35; }
 
-        .stat-label {
-            color: #546e7a;
-        }
-
-        .stat-value {
-            color: #c8d6e5;
-            font-weight: 500;
-        }
-
-        .stat-value.positive { color: #66bb6a; }
-        .stat-value.negative { color: #ef5350; }
-
-        .no-data {
-            color: #37474f;
-            font-style: italic;
-            font-size: 0.85rem;
-        }
-
-        .comparison-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 24px;
-        }
-
-        .comparison-table th {
-            background: #0d1526;
-            color: #4fc3f7;
-            padding: 12px 16px;
-            text-align: left;
-            font-size: 0.8rem;
-            letter-spacing: 1px;
-            text-transform: uppercase;
+        .hub-prices-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        .hub-prices-table th {
+            color: #4fc3f7; padding: 6px 8px; text-align: left;
+            font-size: 0.68rem; letter-spacing: 1px; text-transform: uppercase;
             border-bottom: 1px solid #1e3a5f;
         }
+        .hub-prices-table td { padding: 7px 8px; border-bottom: 1px solid #0d1526; }
+        .hub-prices-table tr.best-hub td { color: #66bb6a; }
+        .hub-prices-table .hub-star { color: #66bb6a; font-size: 0.75rem; }
+        .hub-prices-table .isk-val { color: #c8d6e5; }
+        .hub-prices-table .isk-m3-val { color: #4fc3f7; font-size: 0.76rem; }
 
-        .comparison-table td {
-            padding: 12px 16px;
-            border-bottom: 1px solid #0d1526;
-            font-size: 0.9rem;
-        }
-
-        .comparison-table tr:hover td {
-            background: #0d1526;
-        }
-
-        .loading {
-            color: #546e7a;
-            font-style: italic;
-            padding: 20px 0;
-        }
-
-        .error {
-            color: #ef5350;
-            padding: 20px 0;
-        }
-
-        .best-buy { background: rgba(102, 187, 106, 0.08); }
-        .best-sell { background: rgba(79, 195, 247, 0.08); }
+        /* ── Utility ────────────────────────────────────────────── */
+        .loading { color: #546e7a; font-style: italic; padding: 16px 0; font-size: 0.85rem; }
+        .error   { color: #ef5350; padding: 16px 0; font-size: 0.85rem; }
+        .divider { border: none; border-top: 1px solid #1e3a5f; margin: 16px 0; }
     </style>
 </head>
 <body>
-    <header>
-        <h1>EVE Market Tool</h1>
-        <span>// JITA & BEYOND</span>
-    </header>
 
-    <div class="container">
-        <div class="search-bar">
-            <input type="text" id="searchInput" placeholder="Search for an item... (e.g. Tritanium, Rifter, 425mm AutoCannon)" />
-            <button onclick="searchItem()">Search</button>
+<header>
+    <div class="header-left">
+        <h1>EVE Mining Intel</h1>
+        <span class="tagline">// MARKET &amp; ECONOMIC DATA</span>
+    </div>
+    <div class="wallet-display">
+        <span class="wallet-label">WALLET</span>
+        <span class="wallet-amount" id="walletAmount">—</span>
+        <button class="wallet-btn" onclick="fetchWallet()">↻ Refresh</button>
+    </div>
+</header>
+
+<div class="container">
+
+    <!-- ═══════════ MAIN VIEW ═══════════ -->
+    <div class="view active" id="view-main">
+
+        <!-- Controls row -->
+        <div class="miners-controls">
+            <div class="miners-filters">
+                <span class="filter-label">Filter:</span>
+                <button class="btn-filter active" onclick="setSecFilter('all',this)">All</button>
+                <button class="btn-filter hs"      onclick="setSecFilter('HS',this)">HS</button>
+                <button class="btn-filter ls"      onclick="setSecFilter('LS',this)">LS</button>
+                <button class="btn-filter ns"      onclick="setSecFilter('NS',this)">NS</button>
+                <button class="btn-filter pochven" onclick="setSecFilter('Pochven',this)">Pochven</button>
+                <button class="btn-filter wh"      onclick="setSecFilter('WH',this)">WH</button>
+            </div>
+            <button class="btn-action" id="loadPricesBtn" onclick="loadLivePrices()">Load Live Prices</button>
+        </div>
+        <p class="table-note">Click any ore to dive into its price history. Live prices show current sell prices across all 5 hubs.</p>
+
+        <div id="oreTableContainer"><p class="loading">Loading ore data…</p></div>
+
+        <!-- Mining Activity Chart -->
+        <div class="chart-section">
+            <div class="section-bar">
+                <span class="section-title">
+                    Mining Activity
+                    <span class="section-sub">asteroid m³ mined by security band · CCP Monthly Economic Report</span>
+                </span>
+                <div class="time-range-btns" id="mainRangeBtns">
+                    <button class="btn-filter"        onclick="loadMiningChart(6,this)">6M</button>
+                    <button class="btn-filter"        onclick="loadMiningChart(12,this)">1Y</button>
+                    <button class="btn-filter active" onclick="loadMiningChart(24,this)">2Y</button>
+                    <button class="btn-filter"        onclick="loadMiningChart(60,this)">All</button>
+                </div>
+            </div>
+            <div class="chart-box tall"><canvas id="miningChart"></canvas></div>
         </div>
 
-        <div id="results"></div>
-    </div>
+    </div><!-- /view-main -->
 
-    <script>
-        document.getElementById("searchInput").addEventListener("keydown", function(e) {
-            if (e.key === "Enter") searchItem();
-        });
 
-        function fmt(num) {
-            if (num === undefined || num === null) return "—";
-            return num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
+    <!-- ═══════════ DETAIL VIEW ═══════════ -->
+    <div class="view" id="view-detail">
 
-        function fmtVol(num) {
-            if (num === undefined || num === null) return "—";
-            if (num >= 1_000_000_000) return (num / 1_000_000_000).toFixed(2) + "B";
-            if (num >= 1_000_000) return (num / 1_000_000).toFixed(2) + "M";
-            if (num >= 1_000) return (num / 1_000).toFixed(2) + "K";
-            return num.toLocaleString();
-        }
+        <div class="detail-nav">
+            <button class="btn-back" onclick="goBack()">← Miners Desk</button>
+            <span class="breadcrumb">
+                Miners Desk
+                <span class="crumb-sep">/</span>
+                <span class="crumb-active" id="detailBreadcrumb">—</span>
+            </span>
+        </div>
 
-        async function searchItem() {
-            const item = document.getElementById("searchInput").value.trim();
-            if (!item) return;
+        <div class="ore-header">
+            <span class="ore-header-name" id="detailName">—</span>
+            <div class="ore-header-meta" id="detailMeta"></div>
+        </div>
 
-            const results = document.getElementById("results");
-            results.innerHTML = `<p class="loading">Searching for "${item}" across all trade hubs...</p>`;
+        <div class="detail-grid">
 
-            try {
-                const response = await fetch(`/api/search?item=${encodeURIComponent(item)}`);
-                const data = await response.json();
-
-                if (data.error) {
-                    results.innerHTML = `<p class="error">${data.error}</p>`;
-                    return;
-                }
-
-                const regions = data.regions;
-                let bestSellRegion = null, bestSellPrice = Infinity;
-                let bestBuyRegion = null, bestBuyPrice = 0;
-
-                for (const [region, summary] of Object.entries(regions)) {
-                    if (summary && summary.lowest_sell < bestSellPrice) {
-                        bestSellPrice = summary.lowest_sell;
-                        bestSellRegion = region;
-                    }
-                    if (summary && summary.highest_buy > bestBuyPrice) {
-                        bestBuyPrice = summary.highest_buy;
-                        bestBuyRegion = region;
-                    }
-                }
-
-                let cardsHtml = "";
-                for (const [region, summary] of Object.entries(regions)) {
-                    if (!summary) {
-                        cardsHtml += `
-                            <div class="region-card">
-                                <h3>${region}</h3>
-                                <p class="no-data">No orders found</p>
-                            </div>`;
-                        continue;
-                    }
-                    const spreadClass = summary.spread >= 0 ? "positive" : "negative";
-                    cardsHtml += `
-                        <div class="region-card">
-                            <h3>${region}</h3>
-                            <div class="stat-row">
-                                <span class="stat-label">Lowest Sell</span>
-                                <span class="stat-value">${fmt(summary.lowest_sell)} ISK</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Highest Buy</span>
-                                <span class="stat-value">${fmt(summary.highest_buy)} ISK</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Sell Volume</span>
-                                <span class="stat-value">${fmtVol(summary.sell_volume)}</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Buy Volume</span>
-                                <span class="stat-value">${fmtVol(summary.buy_volume)}</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Spread</span>
-                                <span class="stat-value ${spreadClass}">${fmt(summary.spread)} (${summary.spread_pct}%)</span>
-                            </div>
-                        </div>`;
-                }
-
-                let tableRows = "";
-                for (const [region, summary] of Object.entries(regions)) {
-                    if (!summary) continue;
-                    const isBestSell = region === bestSellRegion ? "best-sell" : "";
-                    const isBestBuy = region === bestBuyRegion ? "best-buy" : "";
-                    tableRows += `
-                        <tr class="${isBestSell || isBestBuy}">
-                            <td>${region}</td>
-                            <td>${fmt(summary.lowest_sell)}</td>
-                            <td>${fmt(summary.highest_buy)}</td>
-                            <td>${fmtVol(summary.sell_volume)}</td>
-                            <td>${fmtVol(summary.buy_volume)}</td>
-                            <td class="${summary.spread >= 0 ? "positive" : "negative"}">${fmt(summary.spread)} (${summary.spread_pct}%)</td>
-                        </tr>`;
-                }
-
-                results.innerHTML = `
-                    <div class="item-header">
-                        <h2>${data.name}</h2>
-                        <p>Type ID: ${data.type_id} &nbsp;|&nbsp; 
-                           Best sell price: ${bestSellRegion} (${fmt(bestSellPrice)} ISK) &nbsp;|&nbsp; 
-                           Best buy price: ${bestBuyRegion} (${fmt(bestBuyPrice)} ISK)</p>
+            <!-- Left: price history chart -->
+            <div>
+                <div class="section-bar" style="margin-bottom:10px;">
+                    <div>
+                        <span class="section-title">Price History</span>
+                        <span class="section-sub">daily avg · lowest · highest · ESI market data</span>
                     </div>
-                    <div class="region-grid">${cardsHtml}</div>
-                    <table class="comparison-table">
-                        <thead>
-                            <tr>
-                                <th>Region</th>
-                                <th>Lowest Sell</th>
-                                <th>Highest Buy</th>
-                                <th>Sell Volume</th>
-                                <th>Buy Volume</th>
-                                <th>Spread</th>
-                            </tr>
-                        </thead>
-                        <tbody>${tableRows}</tbody>
-                    </table>`;
+                    <div class="time-range-btns" id="detailRangeBtns">
+                        <button class="btn-filter"        onclick="changeDetailRange(90,this)">3M</button>
+                        <button class="btn-filter"        onclick="changeDetailRange(180,this)">6M</button>
+                        <button class="btn-filter active" onclick="changeDetailRange(365,this)">1Y</button>
+                        <button class="btn-filter"        onclick="changeDetailRange(9999,this)">All</button>
+                    </div>
+                </div>
+                <div style="margin-bottom:10px;" class="hub-selector" id="hubSelector">
+                    <!-- populated by JS -->
+                </div>
+                <div class="chart-box tall" id="priceChartBox"><canvas id="priceChart"></canvas></div>
+            </div>
 
-            } catch (err) {
-                results.innerHTML = `<p class="error">Error: ${err.message}</p>`;
+            <!-- Right: hub prices + MER note -->
+            <div>
+                <div class="detail-card" style="margin-bottom:16px;">
+                    <div class="detail-card-title">Current Hub Prices</div>
+                    <div id="hubPricesContent"><p class="loading">Load live prices on the main view.</p></div>
+                </div>
+                <div class="detail-card">
+                    <div class="detail-card-title">Mining Activity (this sec)</div>
+                    <div id="secMiningContent"><p class="loading">—</p></div>
+                </div>
+            </div>
+
+        </div><!-- /detail-grid -->
+
+    </div><!-- /view-detail -->
+
+</div><!-- /container -->
+
+<script>
+// ── Constants ────────────────────────────────────────────────────
+const REGIONS = {
+    "Jita":    10000002,
+    "Amarr":   10000043,
+    "Dodixie": 10000032,
+    "Rens":    10000030,
+    "Hek":     10000042,
+};
+const BAND_COLORS = {
+    "High Sec": { border: "#43a047", bg: "rgba(67,160,71,0.12)" },
+    "Low Sec":  { border: "#fb8c00", bg: "rgba(251,140,0,0.12)" },
+    "Null Sec": { border: "#e53935", bg: "rgba(229,57,53,0.12)" },
+    "Pochven":  { border: "#8e24aa", bg: "rgba(142,36,170,0.12)" },
+    "Wormhole": { border: "#1e88e5", bg: "rgba(30,136,229,0.12)" },
+};
+const SEC_TO_BAND = { HS: "High Sec", LS: "Low Sec", NS: "Null Sec", Pochven: "Pochven", WH: "Wormhole" };
+
+// ── State ─────────────────────────────────────────────────────────
+let _staticOres   = [];          // [{name, short_name, type_id, tier, sec, mine_type, note}]
+let _liveByTypeId = {};          // type_id → live price data
+let _secFilter    = 'all';
+let _sortCol      = 'short_name';
+let _sortDir      = 1;
+let _livePricesLoaded = false;
+
+let _selectedOre  = null;        // ore object currently in detail view
+let _selectedHub  = 'Jita';      // active hub in detail view
+let _detailRange  = 365;         // days shown in detail chart
+let _historyCache = {};          // "typeId_regionId" → raw ESI history array
+
+let _miningChart  = null;
+let _priceChart   = null;
+
+// ── Formatting ───────────────────────────────────────────────────
+function fmt(n) {
+    if (n == null) return "—";
+    return n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function fmtISK(n) {
+    if (n == null) return "—";
+    if (n >= 1e9) return (n/1e9).toFixed(2) + "B";
+    if (n >= 1e6) return (n/1e6).toFixed(2) + "M";
+    if (n >= 1e3) return (n/1e3).toFixed(2) + "K";
+    return n.toLocaleString("en-US", {minimumFractionDigits:2});
+}
+function fmtISKFull(n) { return n == null ? "—" : fmtISK(n) + " ISK"; }
+
+// ── Wallet ───────────────────────────────────────────────────────
+async function fetchWallet() {
+    document.getElementById("walletAmount").textContent = "…";
+    try {
+        const r = await fetch("/api/wallet");
+        const d = await r.json();
+        document.getElementById("walletAmount").textContent =
+            d.balance != null ? fmtISK(d.balance) + " ISK" : "Error";
+        if (d.balance != null) window._walletBalance = d.balance;
+    } catch { document.getElementById("walletAmount").textContent = "Error"; }
+}
+
+// ── View switching ───────────────────────────────────────────────
+function showMain() {
+    document.getElementById("view-main").classList.add("active");
+    document.getElementById("view-detail").classList.remove("active");
+}
+function showDetail() {
+    document.getElementById("view-main").classList.remove("active");
+    document.getElementById("view-detail").classList.add("active");
+}
+function goBack() {
+    showMain();
+    // deselect row highlight
+    document.querySelectorAll(".miners-table tbody tr").forEach(r => r.classList.remove("selected"));
+}
+
+// ── Ore table ────────────────────────────────────────────────────
+function secBadgesHtml(sec) {
+    return (sec||[]).map(s => `<span class="sec-badge sec-${s}">${s}</span>`).join(" ");
+}
+function typeBadgeHtml(mine_type) {
+    if (!mine_type) return "";
+    const cls = mine_type.replace(/[^a-zA-Z-]/g,"");
+    return `<span class="type-badge type-${cls}">${mine_type}</span>`;
+}
+
+function renderOreTable() {
+    let data = [..._staticOres];
+    if (_secFilter !== "all") {
+        data = data.filter(o => o.sec && o.sec.includes(_secFilter));
+    }
+
+    // Determine sort value
+    data.sort((a, b) => {
+        let av, bv;
+        if (_sortCol === "isk_per_m3" || _sortCol === "best_price" || _sortCol === "jita_price") {
+            av = (_liveByTypeId[a.type_id] || {})[_sortCol] ?? (_sortDir === -1 ? -Infinity : Infinity);
+            bv = (_liveByTypeId[b.type_id] || {})[_sortCol] ?? (_sortDir === -1 ? -Infinity : Infinity);
+            return _sortDir * (bv - av);
+        }
+        av = a[_sortCol] ?? "";
+        bv = b[_sortCol] ?? "";
+        if (typeof av === "string") return _sortDir * av.localeCompare(bv);
+        return _sortDir * (bv - av);
+    });
+
+    // ISK/m³ top threshold for highlighting
+    let topThresh = Infinity;
+    if (_livePricesLoaded) {
+        const vals = data.map(o => (_liveByTypeId[o.type_id]||{}).isk_per_m3).filter(Boolean);
+        if (vals.length) topThresh = Math.max(...vals) * 0.6;
+    }
+
+    let rows = "";
+    data.forEach(o => {
+        const live = _liveByTypeId[o.type_id];
+        let priceCell = "", jitaCell = "", iskCell = "", volCell = "";
+
+        if (_livePricesLoaded) {
+            priceCell = live?.best_price
+                ? `<span class="price-best">${fmt(live.best_price)}</span>${live.best_hub ? `<br><span class="hub-name">${live.best_hub}</span>` : ""}`
+                : `<span class="price-none">—</span>`;
+            jitaCell = live?.jita_price
+                ? `<span class="price-jita">${fmt(live.jita_price)}</span>`
+                : `<span class="price-none">—</span>`;
+            const iskCls = live?.isk_per_m3 && live.isk_per_m3 >= topThresh ? "isk-m3-top" : "isk-m3-cell";
+            iskCell = live?.isk_per_m3
+                ? `<span class="${iskCls}">${fmtISKFull(live.isk_per_m3)}</span>`
+                : `<span class="price-none">—</span>`;
+            volCell = live?.volume ? `<span class="vol-cell">${live.volume} m³</span>` : "—";
+        }
+
+        rows += `<tr onclick="selectOre(${o.type_id})">
+            <td class="ore-name-cell">${o.short_name}${o.note ? `<span class="ore-note">${o.note}</span>` : ""}</td>
+            <td><div class="sec-badges">${secBadgesHtml(o.sec)}</div></td>
+            <td>${typeBadgeHtml(o.mine_type)}</td>
+            <td class="tier-cell">${o.tier}</td>
+            ${_livePricesLoaded ? `<td>${volCell}</td><td>${priceCell}</td><td>${jitaCell}</td><td>${iskCell}</td>` : ""}
+        </tr>`;
+    });
+
+    const liveHeaders = _livePricesLoaded
+        ? `<th data-col="volume" onclick="sortBy('volume')">Vol</th>
+           <th data-col="best_price" onclick="sortBy('best_price')">Best Price</th>
+           <th data-col="jita_price" onclick="sortBy('jita_price')">Jita</th>
+           <th data-col="isk_per_m3" onclick="sortBy('isk_per_m3')">ISK / m³</th>`
+        : "";
+
+    document.getElementById("oreTableContainer").innerHTML = `
+        <table class="miners-table">
+            <thead><tr>
+                <th data-col="short_name" onclick="sortBy('short_name')">Ore</th>
+                <th class="no-sort">Sec</th>
+                <th class="no-sort">Found In</th>
+                <th data-col="tier" onclick="sortBy('tier')">Tier</th>
+                ${liveHeaders}
+            </tr></thead>
+            <tbody>${rows || `<tr><td colspan="8" class="price-none" style="padding:16px;">No ores match filter.</td></tr>`}</tbody>
+        </table>`;
+
+    // Update sort indicators
+    document.querySelectorAll(".miners-table th[data-col]").forEach(th => {
+        th.classList.remove("sort-asc", "sort-desc");
+        if (th.dataset.col === _sortCol)
+            th.classList.add(_sortDir === 1 ? "sort-asc" : "sort-desc");
+    });
+}
+
+function setSecFilter(sec, btn) {
+    _secFilter = sec;
+    document.querySelectorAll(".miners-filters .btn-filter").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderOreTable();
+}
+
+function sortBy(col) {
+    if (_sortCol === col) _sortDir *= -1;
+    else { _sortCol = col; _sortDir = ["short_name","tier"].includes(col) ? 1 : -1; }
+    renderOreTable();
+}
+
+async function loadStaticOres() {
+    try {
+        const r = await fetch("/api/ore_static");
+        const d = await r.json();
+        _staticOres = d.ores || [];
+        renderOreTable();
+    } catch(e) {
+        document.getElementById("oreTableContainer").innerHTML = `<p class="error">Failed to load ore list: ${e.message}</p>`;
+    }
+}
+
+async function loadLivePrices() {
+    const btn = document.getElementById("loadPricesBtn");
+    btn.disabled = true; btn.textContent = "Loading…";
+    document.getElementById("oreTableContainer").innerHTML = `<p class="loading">Fetching live prices for all 29 compressed ores across 5 hubs… ~30 seconds.</p>`;
+    try {
+        const r = await fetch("/api/miner_prices");
+        const d = await r.json();
+        _liveByTypeId = {};
+        (d.ores || []).forEach(o => { _liveByTypeId[o.type_id] = o; });
+        _livePricesLoaded = true;
+        renderOreTable();
+        btn.textContent = "Refresh Prices";
+    } catch(e) {
+        document.getElementById("oreTableContainer").innerHTML = `<p class="error">Error: ${e.message}</p>`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// ── Mining activity chart ─────────────────────────────────────────
+async function loadMiningChart(months, btn) {
+    if (btn) {
+        document.querySelectorAll("#mainRangeBtns .btn-filter").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+    }
+    const canvas = document.getElementById("miningChart");
+    if (!canvas) return;
+    try {
+        const r = await fetch(`/api/mining_history?months=${months}`);
+        const d = await r.json();
+        if (_miningChart) { _miningChart.destroy(); _miningChart = null; }
+        const datasets = Object.entries(d.series).map(([band, vals]) => {
+            const c = BAND_COLORS[band] || {border:"#4fc3f7", bg:"rgba(79,195,247,0.12)"};
+            return {
+                label: band, data: vals,
+                borderColor: c.border, backgroundColor: c.bg,
+                borderWidth: 2, tension: 0.3, fill: false,
+                pointRadius: months <= 12 ? 3 : 2, pointHoverRadius: 5,
+            };
+        });
+        _miningChart = new Chart(canvas.getContext("2d"), {
+            type: "line",
+            data: { labels: d.labels, datasets },
+            options: chartOptions("Asteroid Volume (Gm³)", v => v.toFixed(0) + " Gm³", " Gm³"),
+        });
+    } catch(e) {
+        document.getElementById("miningChart").parentElement.innerHTML = `<p class="error">Failed to load: ${e.message}</p>`;
+    }
+}
+
+// ── Ore detail view ──────────────────────────────────────────────
+async function selectOre(typeId) {
+    const staticOre = _staticOres.find(o => o.type_id === typeId);
+    if (!staticOre) return;
+    const live = _liveByTypeId[typeId];
+    _selectedOre = { ...staticOre, ...(live || {}) };
+
+    // Breadcrumb + header
+    document.getElementById("detailBreadcrumb").textContent = _selectedOre.short_name;
+    document.getElementById("detailName").textContent = _selectedOre.name;
+
+    const meta = document.getElementById("detailMeta");
+    const vol = _selectedOre.volume ? `<span class="ore-header-vol">${_selectedOre.volume} m³/unit</span>` : "";
+    meta.innerHTML = secBadgesHtml(_selectedOre.sec) + " " + typeBadgeHtml(_selectedOre.mine_type) + " " + vol;
+
+    // Hub selector
+    const hubSel = document.getElementById("hubSelector");
+    hubSel.innerHTML = Object.keys(REGIONS).map(h =>
+        `<button class="btn-hub${h === _selectedHub ? " active" : ""}" onclick="switchHub('${h}',this)">${h}</button>`
+    ).join("");
+
+    // Hub prices panel
+    renderHubPrices();
+
+    // MER mining note
+    renderSecMiningNote();
+
+    // Reset range buttons
+    document.querySelectorAll("#detailRangeBtns .btn-filter").forEach((b, i) => {
+        b.classList.toggle("active", i === 2); // default = 1Y
+    });
+    _detailRange = 365;
+
+    showDetail();
+
+    // Highlight selected row
+    document.querySelectorAll(".miners-table tbody tr").forEach(r => r.classList.remove("selected"));
+    // (row click already navigated away, but good for when user returns)
+
+    await loadPriceChart();
+}
+
+function renderHubPrices() {
+    const div = document.getElementById("hubPricesContent");
+    if (!_livePricesLoaded || !_selectedOre?.hub_prices) {
+        div.innerHTML = `<p class="loading">Load live prices on the main view first.</p>`;
+        return;
+    }
+    const hubs = _selectedOre.hub_prices;
+    const bestHub = _selectedOre.best_hub;
+    const vol = _selectedOre.volume;
+    const rows = Object.entries(hubs)
+        .sort((a, b) => b[1] - a[1])
+        .map(([hub, price]) => {
+            const isBest = hub === bestHub;
+            const iskM3 = vol && vol > 0 ? fmtISK(price / vol) : "—";
+            return `<tr class="${isBest ? "best-hub" : ""}">
+                <td>${hub}${isBest ? ` <span class="hub-star">★</span>` : ""}</td>
+                <td class="isk-val">${fmt(price)} ISK</td>
+                <td class="isk-m3-val">${iskM3}/m³</td>
+            </tr>`;
+        }).join("");
+    div.innerHTML = `<table class="hub-prices-table">
+        <thead><tr><th>Hub</th><th>Sell</th><th>ISK/m³</th></tr></thead>
+        <tbody>${rows}</tbody>
+    </table>`;
+}
+
+async function renderSecMiningNote() {
+    const div = document.getElementById("secMiningContent");
+    if (!_selectedOre?.sec?.length) { div.innerHTML = `<p class="loading">—</p>`; return; }
+
+    // Pull latest month from the API (24 months) and show last 3 months for relevant bands
+    try {
+        const r = await fetch("/api/mining_history?months=3");
+        const d = await r.json();
+        const bands = _selectedOre.sec.map(s => SEC_TO_BAND[s]).filter(Boolean);
+        const labels = d.labels.slice(-3);
+        let html = "";
+        bands.forEach(band => {
+            const series = d.series[band];
+            if (!series) return;
+            const recent = series.slice(-3);
+            const c = BAND_COLORS[band] || {border:"#4fc3f7"};
+            html += `<div style="margin-bottom:10px;">
+                <div style="color:${c.border};font-size:0.74rem;letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;">${band}</div>
+                <div style="display:flex;gap:8px;">
+                    ${labels.map((m, i) => `
+                        <div style="flex:1;background:#0a1628;border:1px solid #1e3a5f;padding:6px 8px;text-align:center;">
+                            <div style="color:#546e7a;font-size:0.68rem;">${m}</div>
+                            <div style="color:#c8d6e5;font-size:0.78rem;margin-top:2px;">${recent[i]?.toFixed(0) ?? "—"} Gm³</div>
+                        </div>`).join("")}
+                </div>
+            </div>`;
+        });
+        div.innerHTML = html || `<p class="loading">No data for this security space.</p>`;
+    } catch { div.innerHTML = `<p class="loading">—</p>`; }
+}
+
+async function loadPriceChart() {
+    const box = document.getElementById("priceChartBox");
+    const cacheKey = `${_selectedOre.type_id}_${REGIONS[_selectedHub]}`;
+
+    // Fetch if not cached
+    if (!_historyCache[cacheKey]) {
+        box.innerHTML = `<p class="loading">Loading price history for ${_selectedOre.short_name} in ${_selectedHub}…</p>`;
+        try {
+            const r = await fetch(`/api/ore_market_history?type_id=${_selectedOre.type_id}&region_id=${REGIONS[_selectedHub]}`);
+            const d = await r.json();
+            if (d.error) { box.innerHTML = `<p class="error">${d.error}</p>`; return; }
+            _historyCache[cacheKey] = d.history || [];
+        } catch(e) {
+            box.innerHTML = `<p class="error">Failed to load: ${e.message}</p>`; return;
+        }
+    }
+
+    renderPriceChart(_historyCache[cacheKey]);
+}
+
+function renderPriceChart(rawHistory) {
+    const box = document.getElementById("priceChartBox");
+
+    // Filter by range
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - _detailRange);
+    const filtered = _detailRange >= 9000
+        ? rawHistory
+        : rawHistory.filter(d => new Date(d.date) >= cutoff);
+
+    if (!filtered.length) {
+        box.innerHTML = `<p class="loading">No market history found in ${_selectedHub} for this ore.</p>`;
+        return;
+    }
+
+    if (!box.querySelector("canvas")) {
+        box.innerHTML = `<canvas id="priceChart"></canvas>`;
+    }
+    const canvas = document.getElementById("priceChart");
+    if (!canvas) return;
+
+    if (_priceChart) { _priceChart.destroy(); _priceChart = null; }
+
+    const labels  = filtered.map(d => d.date);
+    const avgs    = filtered.map(d => d.average);
+    const highs   = filtered.map(d => d.highest);
+    const lows    = filtered.map(d => d.lowest);
+    const vols    = filtered.map(d => d.volume);
+
+    _priceChart = new Chart(canvas.getContext("2d"), {
+        data: {
+            labels,
+            datasets: [
+                {
+                    type: "line", label: "Avg Price",
+                    data: avgs, yAxisID: "y",
+                    borderColor: "#4fc3f7", backgroundColor: "transparent",
+                    borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.3,
+                    order: 1,
+                },
+                {
+                    type: "line", label: "High",
+                    data: highs, yAxisID: "y",
+                    borderColor: "rgba(102,187,106,0.5)", backgroundColor: "transparent",
+                    borderWidth: 1, borderDash: [3,3], pointRadius: 0, tension: 0.3,
+                    order: 2,
+                },
+                {
+                    type: "line", label: "Low",
+                    data: lows, yAxisID: "y",
+                    borderColor: "rgba(239,83,80,0.5)", backgroundColor: "transparent",
+                    borderWidth: 1, borderDash: [3,3], pointRadius: 0, tension: 0.3,
+                    order: 3,
+                },
+                {
+                    type: "bar", label: "Volume",
+                    data: vols, yAxisID: "y2",
+                    backgroundColor: "rgba(79,195,247,0.08)",
+                    borderColor: "rgba(79,195,247,0.2)",
+                    borderWidth: 1, order: 10,
+                },
+            ],
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+                legend: { labels: { color: "#c8d6e5", font: {size:10}, boxWidth:10, padding:12 } },
+                tooltip: {
+                    backgroundColor: "#0d1526", borderColor: "#1e3a5f", borderWidth: 1,
+                    titleColor: "#4fc3f7", bodyColor: "#c8d6e5",
+                    callbacks: {
+                        label: ctx => {
+                            if (ctx.dataset.yAxisID === "y2")
+                                return ` Volume: ${ctx.parsed.y.toLocaleString()}`;
+                            return ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)} ISK`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { ticks: { color:"#546e7a", font:{size:10}, maxTicksLimit:14 }, grid: { color:"#0d1526" } },
+                y: {
+                    position: "left",
+                    ticks: { color:"#546e7a", font:{size:10}, callback: v => fmtISK(v) },
+                    grid: { color:"#1e3a5f" },
+                    title: { display:true, text:"ISK / unit", color:"#546e7a", font:{size:10} }
+                },
+                y2: {
+                    position: "right",
+                    ticks: { color:"#37474f", font:{size:9}, callback: v => fmtISK(v) },
+                    grid: { drawOnChartArea: false },
+                    title: { display:true, text:"Volume", color:"#37474f", font:{size:9} }
+                }
             }
         }
-    </script>
+    });
+}
+
+async function switchHub(hub, btn) {
+    _selectedHub = hub;
+    document.querySelectorAll("#hubSelector .btn-hub").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    await loadPriceChart();
+}
+
+function changeDetailRange(days, btn) {
+    _detailRange = days;
+    document.querySelectorAll("#detailRangeBtns .btn-filter").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const cacheKey = `${_selectedOre.type_id}_${REGIONS[_selectedHub]}`;
+    if (_historyCache[cacheKey]) {
+        renderPriceChart(_historyCache[cacheKey]);
+    } else {
+        loadPriceChart();
+    }
+}
+
+// ── Shared chart options (mining chart) ──────────────────────────
+function chartOptions(yLabel, tickFmt, tooltipSuffix) {
+    return {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode:"index", intersect:false },
+        plugins: {
+            legend: { labels: { color:"#c8d6e5", font:{size:11}, boxWidth:12, padding:14 } },
+            tooltip: {
+                backgroundColor:"#0d1526", borderColor:"#1e3a5f", borderWidth:1,
+                titleColor:"#4fc3f7", bodyColor:"#c8d6e5",
+                callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}${tooltipSuffix}` }
+            }
+        },
+        scales: {
+            x: { ticks:{ color:"#546e7a", font:{size:10}, maxTicksLimit:18 }, grid:{ color:"#0d1526" } },
+            y: {
+                ticks: { color:"#546e7a", font:{size:10}, callback: tickFmt },
+                grid: { color:"#1e3a5f" },
+                title: { display:true, text:yLabel, color:"#546e7a", font:{size:10} }
+            }
+        }
+    };
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+    fetchWallet();
+    loadStaticOres();
+    loadMiningChart(24, null);
+});
+</script>
 </body>
 </html>

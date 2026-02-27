@@ -1,13 +1,12 @@
 from flask import Flask, render_template, request, jsonify
 from modules.auth import load_token, refresh_access_token, authenticate
-from modules.market import (
-    search_type_id,
-    get_type_name,
-    get_multi_region_summary,
-    REGIONS,
-)
+from modules.market import REGIONS, get_item_market_history
+from modules.wallet import get_wallet_balance
+from modules.miners import get_ore_market_prices, get_ore_static_list
+from modules.mer import get_mining_history
 
 app = Flask(__name__)
+
 
 def get_token():
     token = load_token()
@@ -18,29 +17,50 @@ def get_token():
 
 @app.route("/")
 def index():
-    return render_template("index.html", regions=list(REGIONS.keys()))
+    return render_template("index.html")
 
 
-@app.route("/api/search")
-def search():
-    item_name = request.args.get("item", "").strip()
-    if not item_name:
-        return jsonify({"error": "No item name provided"})
-
+@app.route("/api/wallet")
+def wallet():
     token = get_token()
-    type_id = search_type_id(item_name, token)
+    balance = get_wallet_balance(token)
+    if balance is None:
+        return jsonify({"error": "Could not fetch wallet balance"})
+    return jsonify({"balance": balance})
 
-    if not type_id:
-        return jsonify({"error": f"Item '{item_name}' not found"})
 
-    name = get_type_name(type_id)
-    summary = get_multi_region_summary(type_id)
+@app.route("/api/ore_static")
+def ore_static():
+    return jsonify({"ores": get_ore_static_list()})
 
-    return jsonify({
-        "type_id": type_id,
-        "name": name,
-        "regions": summary,
-    })
+
+@app.route("/api/miner_prices")
+def miner_prices():
+    return jsonify({"ores": get_ore_market_prices()})
+
+
+@app.route("/api/mining_history")
+def mining_history():
+    try:
+        months = int(request.args.get("months", "24"))
+    except ValueError:
+        months = 24
+    return jsonify(get_mining_history(months=months))
+
+
+@app.route("/api/ore_market_history")
+def ore_market_history():
+    type_id = request.args.get("type_id", "").strip()
+    region_id = request.args.get("region_id", "").strip()
+    if not type_id or not region_id:
+        return jsonify({"error": "type_id and region_id are required"})
+    try:
+        type_id = int(type_id)
+        region_id = int(region_id)
+    except ValueError:
+        return jsonify({"error": "Invalid type_id or region_id"})
+    history = get_item_market_history(type_id, region_id)
+    return jsonify({"history": history})
 
 
 if __name__ == "__main__":
