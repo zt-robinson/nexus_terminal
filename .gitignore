@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 data/
 .DS_Store
+docs/eve-market-data/raw/
+docs/eve-market-data/extracted/
+docs/eve-market-data/warehouse/
+docs/eve-market-data/manifest/
