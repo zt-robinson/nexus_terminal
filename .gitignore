@@ -2,6 +2,10 @@ venv/
 .env
 __pycache__/
 *.pyc
+.edge-temp/
+edge_dom.txt
+tmp_trade_check.js
+*.log
 data/
 .DS_Store
 docs/eve-market-data/raw/

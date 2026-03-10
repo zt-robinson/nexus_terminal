@@ -58,3 +58,76 @@ def get_mining_history(months=24):
             series[band] = [pivot[m].get(band, 0.0) for m in labels]
 
     return {"labels": labels, "series": series}
+
+
+def get_mer_status():
+    """Return lightweight MER warehouse status for the dashboard shell."""
+    if not os.path.exists(DB_PATH):
+        return {"available": False, "warning": "MER database not found"}
+
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            WITH monthly_band AS (
+                SELECT
+                    strftime('%Y-%m', history_date) AS month,
+                    security_band,
+                    SUM(CAST(asteroid_volume_mined AS REAL)) / 1e9 AS asteroid_gm3
+                FROM mining_history_by_security_band
+                GROUP BY month, security_band
+            )
+            SELECT month, security_band, ROUND(asteroid_gm3, 3)
+            FROM monthly_band
+            WHERE month = (SELECT MAX(month) FROM monthly_band)
+            ORDER BY asteroid_gm3 DESC
+            """
+        )
+        band_rows = cur.fetchall()
+
+        cur.execute(
+            """
+            SELECT
+                month,
+                ROUND(SUM(asteroid_gm3), 3) AS total_gm3
+            FROM (
+                SELECT
+                    strftime('%Y-%m', history_date) AS month,
+                    security_band,
+                    SUM(CAST(asteroid_volume_mined AS REAL)) / 1e9 AS asteroid_gm3
+                FROM mining_history_by_security_band
+                GROUP BY month, security_band
+            )
+            GROUP BY month
+            ORDER BY month DESC
+            LIMIT 2
+            """
+        )
+        month_rows = cur.fetchall()
+    except sqlite3.Error:
+        return {"available": False, "warning": "MER database is not initialized"}
+    finally:
+        conn.close()
+
+    if not band_rows:
+        return {"available": False, "warning": "MER database contains no mining history"}
+
+    latest_month = band_rows[0][0]
+    top_band = band_rows[0][1]
+    top_band_volume = float(band_rows[0][2] or 0.0)
+    latest_total = float(month_rows[0][1] or 0.0) if month_rows else 0.0
+    month_over_month_pct = None
+    if len(month_rows) > 1 and month_rows[1][1]:
+        previous_total = float(month_rows[1][1] or 0.0)
+        if previous_total > 0:
+            month_over_month_pct = round(((latest_total - previous_total) / previous_total) * 100, 2)
+
+    return {
+        "available": True,
+        "latest_month": latest_month,
+        "top_band": top_band,
+        "top_band_volume_gm3": top_band_volume,
+        "latest_total_asteroid_gm3": latest_total,
+        "month_over_month_pct": month_over_month_pct,
+    }

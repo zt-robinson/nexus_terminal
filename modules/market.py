@@ -5,6 +5,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 BASE_URL = os.getenv("ESI_BASE_URL")
+_esi_session = requests.Session()
+_esi_session.trust_env = False
 
 REGIONS = {
     "Jita (The Forge)": 10000002,
@@ -22,7 +24,7 @@ def get_station_name(location_id):
         return _station_cache[location_id]
     if location_id < 64000000:
         url = f"{BASE_URL}/universe/stations/{location_id}/"
-        response = requests.get(url)
+        response = _esi_session.get(url)
         if response.status_code == 200:
             name = response.json().get("name", f"Unknown Station ({location_id})")
         else:
@@ -35,7 +37,7 @@ def get_station_name(location_id):
 
 def search_type_id(item_name, token=None):
     url = f"{BASE_URL}/universe/ids/"
-    response = requests.post(
+    response = _esi_session.post(
         url,
         json=[item_name],
         headers={"Content-Type": "application/json"},
@@ -47,14 +49,14 @@ def search_type_id(item_name, token=None):
 
 def get_type_name(type_id):
     url = f"{BASE_URL}/universe/types/{type_id}/"
-    response = requests.get(url)
+    response = _esi_session.get(url)
     return response.json().get("name", f"Unknown ({type_id})")
 
 
 def get_market_orders(type_id, region_id):
     url = f"{BASE_URL}/markets/{region_id}/orders/"
     params = {"type_id": type_id, "order_type": "all"}
-    response = requests.get(url, params=params)
+    response = _esi_session.get(url, params=params)
     if response.status_code != 200:
         return []
     return response.json()
@@ -188,7 +190,7 @@ def get_item_market_history(type_id, region_id):
     Fetch daily market history (OHLCV) for a type in a given region.
     Returns up to ~395 days of daily records, no auth required.
     """
-    resp = requests.get(
+    resp = _esi_session.get(
         f"{BASE_URL}/markets/{region_id}/history/",
         params={"type_id": type_id},
     )
